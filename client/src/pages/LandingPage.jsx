@@ -1,14 +1,11 @@
 import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
-  ShieldCheck,
   FileSignature,
   History,
   Lock,
   ArrowRight,
   CheckCircle2,
-  Share2,
-  Eye,
   FileCheck,
   Sparkles,
   Zap,

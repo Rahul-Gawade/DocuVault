@@ -1,6 +1,10 @@
-require('dotenv').config();
+const fs = require('fs');
 const path = require('path');
+const dotenv = require('dotenv');
+dotenv.config({ path: path.resolve(__dirname, '.env') });
+dotenv.config({ path: path.resolve(__dirname, '../.env') });
 const express = require('express');
+const mongoose = require('mongoose');
 const cors = require('cors');
 const helmet = require('helmet');
 const mongoSanitize = require('express-mongo-sanitize');
@@ -76,19 +80,77 @@ app.use(
   })
 );
 
-// Health check
-app.get('/api/health', (req, res) => res.json({ ok: true, timestamp: new Date() }));
+// Health check endpoint
+app.get('/api/health', (req, res) => {
+  const dbStatus = mongoose.connection.readyState === 1 ? 'connected' : 'disconnected';
+  res.json({
+    status: dbStatus === 'connected' ? 'healthy' : 'degraded',
+    uptime: Math.floor(process.uptime()),
+    database: dbStatus,
+    timestamp: new Date().toISOString(),
+    version: '1.0.0',
+    environment: process.env.NODE_ENV || 'development',
+    memoryUsage: `${Math.round(process.memoryUsage().heapUsed / 1024 / 1024)} MB`,
+  });
+});
 
 // API Routes
 app.use('/api/auth', require('./routes/auth'));
 app.use('/api/documents', require('./routes/documents'));
 app.use('/api/access', require('./routes/access'));
 
+// Production Client Static Serving (SPA Fallback)
+const clientDistPath = path.join(__dirname, '../client/dist');
+if (fs.existsSync(clientDistPath)) {
+  app.use(express.static(clientDistPath));
+  app.use((req, res, next) => {
+    if (req.method === 'GET' && !req.path.startsWith('/api') && !req.path.startsWith('/uploads')) {
+      return res.sendFile(path.join(clientDistPath, 'index.html'));
+    }
+    next();
+  });
+}
+
 // Centralized error handling middleware
 app.use(errorHandler);
 
 const PORT = process.env.PORT || 5000;
 
+let server;
+
 connectDB()
-  .then(() => app.listen(PORT, () => console.log(`DocuVault secure server running on port ${PORT}`)))
-  .catch((err) => console.error('DB connection failed:', err.message));
+  .then(() => {
+    server = app.listen(PORT, () => {
+      console.log(`\n============================================================`);
+      console.log(`🚀 DocuVault Production Engine active on port ${PORT}`);
+      console.log(`📡 Environment: ${process.env.NODE_ENV || 'development'}`);
+      console.log(`🛡️  Security Headers (Helmet) & Sanitization: Active`);
+      console.log(`============================================================\n`);
+    });
+  })
+  .catch((err) => {
+    console.error('Fatal: DB connection failed:', err.message);
+    process.exit(1);
+  });
+
+// Graceful shutdown handling
+const gracefulShutdown = (signal) => {
+  console.log(`\nReceived ${signal}. Gracefully shutting down DocuVault server...`);
+  if (server) {
+    server.close(async () => {
+      console.log('HTTP server closed.');
+      try {
+        await mongoose.connection.close(false);
+        console.log('MongoDB connection closed.');
+      } catch (e) {
+        console.error('Error closing MongoDB connection:', e);
+      }
+      process.exit(0);
+    });
+  } else {
+    process.exit(0);
+  }
+};
+
+process.on('SIGTERM', () => gracefulShutdown('SIGTERM'));
+process.on('SIGINT', () => gracefulShutdown('SIGINT'));

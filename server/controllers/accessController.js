@@ -1,6 +1,7 @@
 const crypto = require('crypto');
 const Recipient = require('../models/Recipient');
 const Document = require('../models/Document');
+const User = require('../models/User');
 const AuditLog = require('../models/AuditLog');
 const storage = require('../utils/storage');
 
@@ -61,6 +62,20 @@ exports.getAccessDocument = async (req, res, next) => {
       .select('name email status signedAt signatureImageUrl')
       .lean();
 
+    // Check if current visitor is authenticated and matches invited recipient email
+    let currentUser = null;
+    if (req.userId) {
+      const u = await User.findById(req.userId).select('name email').lean();
+      if (u) {
+        currentUser = {
+          id: u._id,
+          name: u.name,
+          email: u.email,
+          matchesRecipient: u.email.toLowerCase() === recipient.email.toLowerCase(),
+        };
+      }
+    }
+
     res.json({
       recipient: {
         id: recipient._id,
@@ -83,6 +98,7 @@ exports.getAccessDocument = async (req, res, next) => {
         owner: document.ownerRef ? { name: document.ownerRef.name, email: document.ownerRef.email } : null,
       },
       signers: allRecipients,
+      currentUser,
     });
   } catch (e) {
     next(e);
@@ -124,6 +140,26 @@ exports.signDocument = async (req, res, next) => {
       return res.status(404).json({ message: 'Invalid or expired signing link' });
     }
 
+    // 2.5 Authenticate and verify signer identity
+    if (!req.userId) {
+      return res.status(401).json({
+        message: 'Authentication required. You must sign in to electronically sign this document.',
+      });
+    }
+
+    const authUser = await User.findById(req.userId);
+    if (!authUser) {
+      return res.status(401).json({
+        message: 'Signer account not found. Please sign in or register to complete signing.',
+      });
+    }
+
+    if (authUser.email.toLowerCase() !== recipient.email.toLowerCase()) {
+      return res.status(403).json({
+        message: `Account mismatch: You are currently signed in as "${authUser.email}", but this document was requested for "${recipient.email}". Please sign in with "${recipient.email}" to sign.`,
+      });
+    }
+
     // 3. Verify link expiration
     if (recipient.expiresAt && new Date() > new Date(recipient.expiresAt)) {
       return res.status(403).json({
@@ -149,6 +185,7 @@ exports.signDocument = async (req, res, next) => {
     const userAgent = req.headers['user-agent'] || 'Unknown';
 
     recipient.status = 'signed';
+    recipient.userRef = authUser._id;
     recipient.signatureImageUrl = signatureImageUrl;
     recipient.signatureChecksum = signatureChecksum;
     recipient.signedAt = new Date();
@@ -156,12 +193,12 @@ exports.signDocument = async (req, res, next) => {
     recipient.userAgent = userAgent;
     await recipient.save();
 
-    // 6. Record immutable event in AuditLog
+    // 6. Record immutable event in AuditLog with verified identity
     await AuditLog.create({
       documentRef: recipient.documentRef,
       recipientRef: recipient._id,
       action: 'signed',
-      details: `Digitally signed by ${recipient.name} (${recipient.email}) [SigHash: ${signatureChecksum.substring(0, 16)}...]`,
+      details: `Digitally signed by verified user: ${authUser.name} (${authUser.email}) [Signer Record: ${recipient.name}] [SigHash: ${signatureChecksum.substring(0, 16)}...]`,
       checksum: signatureChecksum,
       ipAddress: clientIp,
       userAgent,

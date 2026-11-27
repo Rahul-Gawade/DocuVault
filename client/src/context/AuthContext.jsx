@@ -1,11 +1,10 @@
-import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
+import { AuthContext } from './AuthContextObject';
 import { authApi, setAuthToken, getAuthToken } from '../utils/api';
 
-export const AuthContext = createContext(null);
-
-export const AuthProvider = ({ children }) => {
+export function AuthProvider({ children }) {
   const [user, setUser] = useState(null);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(() => Boolean(getAuthToken()));
 
   const checkAuth = useCallback(async () => {
     const token = getAuthToken();
@@ -28,8 +27,30 @@ export const AuthProvider = ({ children }) => {
   }, []);
 
   useEffect(() => {
-    checkAuth();
-  }, [checkAuth]);
+    const token = getAuthToken();
+    if (!token) return;
+
+    let ignore = false;
+    authApi.me()
+      .then((res) => {
+        if (!ignore) {
+          setUser(res.user);
+          setLoading(false);
+        }
+      })
+      .catch((err) => {
+        if (!ignore) {
+          console.warn('Failed to restore session:', err.message);
+          setAuthToken(null);
+          setUser(null);
+          setLoading(false);
+        }
+      });
+
+    return () => {
+      ignore = true;
+    };
+  }, []);
 
   const login = async (email, password) => {
     const res = await authApi.login(email, password);
@@ -65,12 +86,7 @@ export const AuthProvider = ({ children }) => {
       {children}
     </AuthContext.Provider>
   );
-};
+}
 
-export const useAuth = () => {
-  const ctx = useContext(AuthContext);
-  if (!ctx) {
-    throw new Error('useAuth must be used within an AuthProvider');
-  }
-  return ctx;
-};
+export default AuthProvider;
+

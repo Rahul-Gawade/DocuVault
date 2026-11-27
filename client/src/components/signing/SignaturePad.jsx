@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Eraser, PenTool, Type, Check, RotateCcw } from 'lucide-react';
+import { PenTool, Type, Check, RotateCcw } from 'lucide-react';
 import { useSignaturePad } from '../../hooks/useSignaturePad';
 
 export default function SignaturePad({ defaultName = '', onSignatureCapture }) {

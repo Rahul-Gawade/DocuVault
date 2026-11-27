@@ -1,0 +1,41 @@
+services:
+  docuvault-app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: docuvault-app
+    restart: unless-stopped
+    ports:
+      - "5000:5000"
+    environment:
+      - NODE_ENV=production
+      - PORT=5000
+      - MONGO_URI=mongodb://mongo:27017/docuvault
+      - JWT_SECRET=production_secret_docuvault_change_in_real_deployment
+      - CLIENT_URL=http://localhost:5000
+    depends_on:
+      mongo:
+        condition: service_healthy
+    volumes:
+      - docuvault-uploads:/app/server/uploads
+
+  mongo:
+    image: mongo:7.0
+    container_name: docuvault-mongo
+    restart: unless-stopped
+    ports:
+      - "27017:27017"
+    environment:
+      - MONGO_INITDB_DATABASE=docuvault
+    volumes:
+      - docuvault-db-data:/data/db
+    healthcheck:
+      test: ["CMD", "mongosh", "--eval", "db.adminCommand('ping')"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+
+volumes:
+  docuvault-db-data:
+  docuvault-uploads:

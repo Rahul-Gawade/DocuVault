@@ -8,7 +8,6 @@ import {
   Trash2,
   Download,
   Calendar,
-  ShieldCheck,
   Loader2,
   ExternalLink,
   History,
@@ -35,6 +34,8 @@ export default function DocumentDetailsPage() {
   const [isInviteOpen, setIsInviteOpen] = useState(false);
   const [copiedToken, setCopiedToken] = useState(null);
 
+  const [refreshTrigger, setRefreshTrigger] = useState(0);
+
   const fetchDetails = useCallback(async () => {
     try {
       setLoading(true);
@@ -51,8 +52,27 @@ export default function DocumentDetailsPage() {
   }, [id]);
 
   useEffect(() => {
-    fetchDetails();
-  }, [fetchDetails]);
+    let ignore = false;
+    documentsApi.get(id)
+      .then((data) => {
+        if (!ignore) {
+          setDocument(data.document);
+          setRecipients(data.recipients || []);
+          setAuditLogs(data.auditLogs || []);
+          setLoading(false);
+        }
+      })
+      .catch((err) => {
+        if (!ignore) {
+          setError(err.message || 'Failed to load document details');
+          setLoading(false);
+        }
+      });
+
+    return () => {
+      ignore = true;
+    };
+  }, [id, refreshTrigger]);
 
   const handleCopyLink = (accessToken) => {
     const fullUrl = `${window.location.origin}/sign/${accessToken}`;
@@ -65,7 +85,7 @@ export default function DocumentDetailsPage() {
     if (!window.confirm(`Are you sure you want to remove ${recipientName}?`)) return;
     try {
       await documentsApi.removeRecipient(id, recipientId);
-      await fetchDetails();
+      setRefreshTrigger((c) => c + 1);
     } catch (err) {
       alert(err.message || 'Failed to remove recipient');
     }

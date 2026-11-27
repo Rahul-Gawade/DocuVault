@@ -1,11 +1,16 @@
 import React, { useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { ShieldCheck, User, Mail, Lock, ArrowRight, AlertCircle, Loader2, CheckCircle2, ExternalLink } from 'lucide-react';
 import { useAuth } from '../hooks/useAuth';
 
 export default function RegisterPage() {
-  const [name, setName] = useState('');
-  const [email, setEmail] = useState('');
+  const [searchParams] = useSearchParams();
+  const returnUrl = searchParams.get('returnUrl') || '';
+  const initialEmail = searchParams.get('email') || '';
+  const initialName = searchParams.get('name') || '';
+
+  const [name, setName] = useState(initialName);
+  const [email, setEmail] = useState(initialEmail);
   const [password, setPassword] = useState('');
   const [error, setError] = useState(null);
   const [loading, setLoading] = useState(false);
@@ -99,10 +104,10 @@ export default function RegisterPage() {
               <div className="pt-2 flex flex-col gap-2">
                 <button
                   type="button"
-                  onClick={() => navigate('/dashboard')}
+                  onClick={() => navigate(returnUrl || '/dashboard', { replace: true })}
                   className="w-full inline-flex items-center justify-center gap-2 px-5 py-2.5 bg-neutral-900 hover:bg-neutral-800 text-white font-medium text-xs rounded-xl shadow-sm transition"
                 >
-                  Continue to Dashboard
+                  {returnUrl ? 'Continue to Sign Document' : 'Continue to Dashboard'}
                   <ArrowRight className="w-3.5 h-3.5 text-sky-400" />
                 </button>
               </div>
@@ -191,7 +196,10 @@ export default function RegisterPage() {
         {/* Footer link */}
         <p className="text-center text-xs text-neutral-500 mt-6">
           Already have an account?{' '}
-          <Link to="/login" className="text-neutral-900 font-semibold hover:underline">
+          <Link
+            to={returnUrl ? `/login?returnUrl=${encodeURIComponent(returnUrl)}&email=${encodeURIComponent(email)}` : '/login'}
+            className="text-neutral-900 font-semibold hover:underline"
+          >
             Sign In
           </Link>
         </p>

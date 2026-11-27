@@ -7,10 +7,8 @@ import {
   FileSignature,
   Plus,
   Search,
-  Filter,
   Loader2,
   UploadCloud,
-  FileCheck2,
   Mail,
   AlertTriangle,
 } from 'lucide-react';
@@ -32,7 +30,6 @@ export default function DashboardPage() {
   const {
     documents,
     stats,
-    total,
     statusFilter,
     setStatusFilter,
     searchQuery,

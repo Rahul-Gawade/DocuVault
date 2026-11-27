@@ -1,5 +1,5 @@
 import React, { useState, useRef } from 'react';
-import { Upload, FileText, CheckCircle2, AlertCircle, Loader2, X } from 'lucide-react';
+import { Upload, FileText, CheckCircle2, AlertCircle, Loader2 } from 'lucide-react';
 import Modal from '../common/Modal';
 import { documentsApi } from '../../utils/api';
 import { useUploadProgress } from '../../hooks/useUploadProgress';

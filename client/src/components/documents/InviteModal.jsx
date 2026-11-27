@@ -10,6 +10,7 @@ export default function InviteModal({ isOpen, onClose, documentId, onInviteSucce
   const [error, setError] = useState(null);
   const [generatedLink, setGeneratedLink] = useState(null);
   const [copied, setCopied] = useState(false);
+  const [emailDelivery, setEmailDelivery] = useState(null);
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -25,6 +26,10 @@ export default function InviteModal({ isOpen, onClose, documentId, onInviteSucce
       const recipient = await documentsApi.inviteRecipient(documentId, { name, email });
       const fullUrl = `${window.location.origin}/sign/${recipient.accessToken}`;
       setGeneratedLink(fullUrl);
+      setEmailDelivery({
+        sent: recipient.emailSent,
+        error: recipient.emailError,
+      });
       if (onInviteSuccess) onInviteSuccess(recipient);
     } catch (err) {
       setError(err.message || 'Failed to create invitation');
@@ -45,6 +50,7 @@ export default function InviteModal({ isOpen, onClose, documentId, onInviteSucce
     setEmail('');
     setError(null);
     setGeneratedLink(null);
+    setEmailDelivery(null);
     setCopied(false);
     onClose();
   };
@@ -56,12 +62,29 @@ export default function InviteModal({ isOpen, onClose, documentId, onInviteSucce
           <div className="p-4 bg-emerald-50 border border-emerald-200 rounded-xl text-emerald-900 text-sm">
             <h4 className="font-semibold mb-1 flex items-center gap-2">
               <Check className="w-4 h-4 text-emerald-600" />
-              Signer Invited Successfully!
+              Signer Created Successfully!
             </h4>
             <p className="text-emerald-700 text-xs">
-              A secure, unguessable access link has been generated. Share this link directly with {name}.
+              A secure, unguessable access link has been generated. Signer must be logged in as {email} to sign.
             </p>
           </div>
+
+          {emailDelivery?.sent ? (
+            <div className="p-3 bg-blue-50 border border-blue-200 rounded-xl text-blue-900 text-xs flex items-start gap-2">
+              <Check className="w-4 h-4 text-blue-600 shrink-0 mt-0.5" />
+              <div>
+                <span className="font-semibold">Email Dispatched:</span> An invitation email with the secure signing link was sent to <strong>{email}</strong>.
+              </div>
+            </div>
+          ) : emailDelivery?.error ? (
+            <div className="p-3 bg-amber-50 border border-amber-200 rounded-xl text-amber-900 text-xs flex items-start gap-2">
+              <AlertCircle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
+              <div>
+                <span className="font-semibold">Email Not Sent:</span> {emailDelivery.error}
+                <div className="text-amber-700 mt-1">You can copy the signing link below and share it directly with {name}.</div>
+              </div>
+            </div>
+          ) : null}
 
           <div>
             <label className="block text-xs font-semibold uppercase tracking-wider text-neutral-700 mb-1.5">

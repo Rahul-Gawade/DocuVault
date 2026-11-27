@@ -1,8 +1,7 @@
-import React, { useState } from 'react';
-import { FileText, Download, ExternalLink, ZoomIn, ZoomOut, RotateCw } from 'lucide-react';
+import React from 'react';
+import { FileText, Download, ExternalLink } from 'lucide-react';
 
 export default function DocumentViewer({ document, signedSignatureUrl }) {
-  const [zoom, setZoom] = useState(100);
 
   if (!document) return null;
 

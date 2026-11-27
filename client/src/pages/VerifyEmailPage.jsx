@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { ShieldCheck, CheckCircle2, AlertCircle, Loader2, ArrowRight, Mail, RefreshCw } from 'lucide-react';
 import { authApi } from '../utils/api';
@@ -9,37 +9,38 @@ export default function VerifyEmailPage() {
   const token = searchParams.get('token');
   const { checkAuth } = useAuth();
 
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(() => Boolean(token));
   const [success, setSuccess] = useState(false);
-  const [message, setMessage] = useState('');
+  const [message, setMessage] = useState(() => (!token ? 'No verification token provided in URL.' : ''));
   const [resendEmail, setResendEmail] = useState('');
   const [resending, setResending] = useState(false);
   const [resendSuccess, setResendSuccess] = useState(false);
 
-  const verify = useCallback(async () => {
-    if (!token) {
-      setLoading(false);
-      setMessage('No verification token provided in URL.');
-      return;
-    }
-
-    try {
-      setLoading(true);
-      const res = await authApi.verifyEmail(token);
-      setSuccess(true);
-      setMessage(res.message || 'Email verified successfully!');
-      if (checkAuth) checkAuth();
-    } catch (err) {
-      setSuccess(false);
-      setMessage(err.message || 'Verification link is invalid or has expired.');
-    } finally {
-      setLoading(false);
-    }
-  }, [token, checkAuth]);
-
   useEffect(() => {
-    verify();
-  }, [verify]);
+    if (!token) return;
+
+    let ignore = false;
+    authApi.verifyEmail(token)
+      .then((res) => {
+        if (!ignore) {
+          setSuccess(true);
+          setMessage(res.message || 'Email verified successfully!');
+          if (checkAuth) checkAuth();
+          setLoading(false);
+        }
+      })
+      .catch((err) => {
+        if (!ignore) {
+          setSuccess(false);
+          setMessage(err.message || 'Verification link is invalid or has expired.');
+          setLoading(false);
+        }
+      });
+
+    return () => {
+      ignore = true;
+    };
+  }, [token, checkAuth]);
 
   const handleResend = async (e) => {
     e.preventDefault();

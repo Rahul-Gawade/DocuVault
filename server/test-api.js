@@ -1,7 +1,9 @@
-require('dotenv').config();
+const path = require('path');
+const dotenv = require('dotenv');
+dotenv.config({ path: path.resolve(__dirname, '.env') });
+dotenv.config({ path: path.resolve(__dirname, '../.env') });
 const http = require('http');
 const express = require('express');
-const path = require('path');
 const cors = require('cors');
 const connectDB = require('./db/db');
 const errorHandler = require('./middleware/errorHandler');
@@ -85,9 +87,10 @@ async function runTests() {
     console.log('List count:', listRes.data.total, 'Stats:', listRes.data.stats);
 
     console.log('5. Inviting recipient to sign...');
+    const bobEmail = `bob_${Date.now()}@example.com`;
     const inviteRes = await post(`/documents/${docId}/recipients`, {
       name: 'Bob Signer',
-      email: 'bob@example.com',
+      email: bobEmail,
     }, token);
     console.log('Invite response:', inviteRes.status, 'Token:', inviteRes.data.accessToken?.substring(0, 10) + '...');
     const accessToken = inviteRes.data.accessToken;
@@ -99,12 +102,29 @@ async function runTests() {
       throw new Error('Recipient status should be "viewed"');
     }
 
-    console.log('7. Recipient submits canvas signature...');
+    console.log('7. Authenticating as recipient (Bob Signer) before signing...');
+    let bobToken;
+    const bobReg = await post('/auth/register', {
+      name: 'Bob Signer',
+      email: bobEmail,
+      password: 'password123',
+    });
+    if (bobReg.data?.token) {
+      bobToken = bobReg.data.token;
+    } else {
+      const bobLogin = await post('/auth/login', {
+        email: bobEmail,
+        password: 'password123',
+      });
+      bobToken = bobLogin.data.token;
+    }
+
+    console.log('7b. Recipient submits canvas signature with authentication...');
     // Simulated base64 png
     const dummyBase64 = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==';
     const signRes = await post(`/access/${accessToken}/sign`, {
       signatureData: dummyBase64,
-    });
+    }, bobToken);
     console.log('Sign response:', signRes.status, 'Doc Status:', signRes.data.documentStatus);
     if (signRes.data.documentStatus !== 'completed') {
       throw new Error('Document status should be "completed"');

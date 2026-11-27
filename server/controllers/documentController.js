@@ -184,20 +184,33 @@ exports.inviteRecipient = async (req, res, next) => {
     });
 
     // Send invitation email notification to signer
-    User.findById(req.userId)
-      .select('name')
-      .then((owner) => {
-        emailService.sendSignerInvitationEmail(
-          recipient.email,
-          recipient.name,
-          owner?.name || 'A DocuVault user',
-          doc.title,
-          recipient.accessToken
-        ).catch((err) => console.warn('Failed to send signer invitation email:', err.message));
-      })
-      .catch(() => {});
+    let emailSent = false;
+    let emailError = null;
+    try {
+      const owner = await User.findById(req.userId).select('name');
+      console.log(`\n============================================================`);
+      console.log(`📨 [DOCUVAULT INVITATION] Dispatching email to: ${recipient.email}`);
+      console.log(`Document: "${doc.title}" | Sender: ${owner?.name || 'A DocuVault user'}`);
+      console.log(`============================================================`);
+      await emailService.sendSignerInvitationEmail(
+        recipient.email,
+        recipient.name,
+        owner?.name || 'A DocuVault user',
+        doc.title,
+        recipient.accessToken
+      );
+      emailSent = true;
+      console.log(`✅ [DOCUVAULT INVITATION] Successfully dispatched to ${recipient.email}\n`);
+    } catch (err) {
+      emailError = err.message || 'Failed to dispatch email';
+      console.error(`❌ [DOCUVAULT INVITATION ERROR] Failed to send email to ${recipient.email}:`, err);
+    }
 
-    res.status(201).json(recipient);
+    res.status(201).json({
+      ...recipient.toObject(),
+      emailSent,
+      emailError,
+    });
   } catch (e) {
     next(e);
   }

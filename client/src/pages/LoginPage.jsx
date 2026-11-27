@@ -1,10 +1,14 @@
 import React, { useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { ShieldCheck, Mail, Lock, ArrowRight, AlertCircle, Loader2, Sparkles } from 'lucide-react';
 import { useAuth } from '../hooks/useAuth';
 
 export default function LoginPage() {
-  const [email, setEmail] = useState('');
+  const [searchParams] = useSearchParams();
+  const returnUrl = searchParams.get('returnUrl') || '';
+  const initialEmail = searchParams.get('email') || '';
+
+  const [email, setEmail] = useState(initialEmail);
   const [password, setPassword] = useState('');
   const [error, setError] = useState(null);
   const [loading, setLoading] = useState(false);
@@ -23,7 +27,7 @@ export default function LoginPage() {
 
     try {
       await login(email, password);
-      navigate('/dashboard');
+      navigate(returnUrl || '/dashboard', { replace: true });
     } catch (err) {
       setError(err.message || 'Login failed. Please check your credentials.');
     } finally {
@@ -146,7 +150,10 @@ export default function LoginPage() {
         {/* Footer link */}
         <p className="text-center text-xs text-neutral-500 mt-6">
           Don't have an account yet?{' '}
-          <Link to="/register" className="text-neutral-900 font-semibold hover:underline">
+          <Link
+            to={returnUrl ? `/register?returnUrl=${encodeURIComponent(returnUrl)}&email=${encodeURIComponent(email)}` : '/register'}
+            className="text-neutral-900 font-semibold hover:underline"
+          >
             Create an account
           </Link>
         </p>

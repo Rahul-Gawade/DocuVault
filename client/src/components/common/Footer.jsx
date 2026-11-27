@@ -59,8 +59,15 @@ export default function Footer() {
         </div>
 
         <div className="pt-8 border-t border-neutral-100 flex flex-col sm:flex-row items-center justify-between text-xs text-neutral-400 gap-4">
-          <p>© {new Date().getFullYear()} DocuVault. All rights reserved.</p>
-          <p className="font-mono text-neutral-400">Target Duration: 14-Day Full-Stack Milestone Project</p>
+          <p>© 2026 DocuVault Technologies Inc. All rights reserved.</p>
+          <div className="flex items-center gap-4 text-xs font-mono text-neutral-500">
+            <span className="flex items-center gap-1.5">
+              <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
+              Production Ready • v1.0.0
+            </span>
+            <span>•</span>
+            <span>256-Bit Cryptographic Ledger</span>
+          </div>
         </div>
       </div>
     </footer>

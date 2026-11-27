@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { Link, useNavigate, useLocation } from 'react-router-dom';
-import { ShieldCheck, FileText, LogOut, User, Menu, X, PlusCircle } from 'lucide-react';
+import { ShieldCheck, LogOut, User, Menu, X, PlusCircle } from 'lucide-react';
 import { useAuth } from '../../hooks/useAuth';
 
 export default function Navbar({ onOpenUpload }) {

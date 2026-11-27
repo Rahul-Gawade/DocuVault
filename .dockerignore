@@ -1,0 +1,15 @@
+node_modules
+.git
+.github
+.agents
+.claude
+*.log
+.env
+.env.local
+.DS_Store
+Thumbs.db
+client/node_modules
+client/dist
+server/node_modules
+server/uploads/*
+!server/uploads/.gitkeep

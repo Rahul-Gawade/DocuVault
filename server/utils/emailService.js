@@ -1,7 +1,7 @@
 const nodemailer = require('nodemailer');
 
-const CLIENT_URL = process.env.CLIENT_URL || 'http://localhost:5174';
-const SMTP_FROM = process.env.SMTP_FROM || 'DocuVault <no-reply@docuvault.io>';
+const getClientUrl = () => process.env.CLIENT_URL || 'http://localhost:5173';
+const getFromAddress = () => process.env.SMTP_FROM || `DocuVault <${process.env.SMTP_USER || 'no-reply@docuvault.io'}>`;
 
 let transporter = null;
 
@@ -19,14 +19,15 @@ const getTransporter = async () => {
         pass: process.env.SMTP_PASS,
       },
     });
+    console.log(`[EmailService] Configured real SMTP transport using ${process.env.SMTP_HOST} (${process.env.SMTP_USER})`);
     return transporter;
   }
 
-  // Development fallback: simulated ethereal or direct logger
-  transporter = {
+  // Development fallback: simulated ethereal or direct logger (do not cache so env changes take effect)
+  return {
     sendMail: async (options) => {
       console.log('\n============================================================');
-      console.log('📨 [DOCUVAULT SIMULATED EMAIL DISPATCH]');
+      console.log('📨 [DOCUVAULT SIMULATED EMAIL DISPATCH - SMTP not configured]');
       console.log(`To: ${options.to}`);
       console.log(`Subject: ${options.subject}`);
       console.log('------------------------------------------------------------');
@@ -37,8 +38,6 @@ const getTransporter = async () => {
       return { messageId: 'simulated-' + Date.now(), response: 'OK' };
     },
   };
-
-  return transporter;
 };
 
 // Base HTML template wrapper
@@ -84,7 +83,7 @@ const getHtmlLayout = ({ title, preheader, contentHtml }) => {
 // 1. Email Verification
 exports.sendVerificationEmail = async (email, name, token) => {
   const mailer = await getTransporter();
-  const verifyUrl = `${CLIENT_URL}/verify-email?token=${token}`;
+  const verifyUrl = `${getClientUrl()}/verify-email?token=${token}`;
 
   const contentHtml = `
     <h1 class="title">Verify your email address</h1>
@@ -98,7 +97,7 @@ exports.sendVerificationEmail = async (email, name, token) => {
   `;
 
   await mailer.sendMail({
-    from: SMTP_FROM,
+    from: getFromAddress(),
     to: email,
     subject: 'Verify your DocuVault account',
     html: getHtmlLayout({ title: 'Verify Email', contentHtml }),
@@ -111,7 +110,7 @@ exports.sendVerificationEmail = async (email, name, token) => {
 // 2. Password Reset
 exports.sendPasswordResetEmail = async (email, name, token) => {
   const mailer = await getTransporter();
-  const resetUrl = `${CLIENT_URL}/reset-password?token=${token}`;
+  const resetUrl = `${getClientUrl()}/reset-password?token=${token}`;
 
   const contentHtml = `
     <h1 class="title">Reset your password</h1>
@@ -125,7 +124,7 @@ exports.sendPasswordResetEmail = async (email, name, token) => {
   `;
 
   await mailer.sendMail({
-    from: SMTP_FROM,
+    from: getFromAddress(),
     to: email,
     subject: 'Reset your DocuVault password',
     html: getHtmlLayout({ title: 'Reset Password', contentHtml }),
@@ -138,7 +137,7 @@ exports.sendPasswordResetEmail = async (email, name, token) => {
 // 3. Signer Invitation
 exports.sendSignerInvitationEmail = async (signerEmail, signerName, senderName, docTitle, accessToken) => {
   const mailer = await getTransporter();
-  const signUrl = `${CLIENT_URL}/sign/${accessToken}`;
+  const signUrl = `${getClientUrl()}/sign/${accessToken}`;
 
   const contentHtml = `
     <h1 class="title">Signature Requested</h1>
@@ -147,12 +146,12 @@ exports.sendSignerInvitationEmail = async (signerEmail, signerName, senderName, 
     <div class="button-wrapper">
       <a href="${signUrl}" class="button" target="_blank">Review & Sign Document</a>
     </div>
-    <p class="text">You can access and sign this document directly without creating an account using your secure link below:<br><span class="link-text">${signUrl}</span></p>
+    <p class="text">Please review and sign this agreement using your secure link below. For identity verification, you will be prompted to sign in or create an account with <strong>${signerEmail}</strong>:<br><span class="link-text">${signUrl}</span></p>
     <p class="text" style="font-size: 13px; color: #71717a;">This document link will remain valid for 14 days under cryptographic token protection.</p>
   `;
 
   await mailer.sendMail({
-    from: SMTP_FROM,
+    from: getFromAddress(),
     to: signerEmail,
     subject: `${senderName} requested your signature on "${docTitle}"`,
     html: getHtmlLayout({ title: 'Sign Document', contentHtml }),

@@ -19,6 +19,10 @@ const recipientSchema = new mongoose.Schema(
       trim: true,
       lowercase: true,
     },
+    userRef: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'User',
+    },
     accessToken: {
       type: String,
       required: true,

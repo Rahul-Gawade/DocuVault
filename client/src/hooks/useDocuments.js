@@ -11,35 +11,44 @@ export function useDocuments() {
   const [page, setPage] = useState(1);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
-
-  const fetchDocuments = useCallback(async () => {
-    try {
-      setLoading(true);
-      setError(null);
-      const data = await documentsApi.list({
-        status: statusFilter,
-        search: searchQuery,
-        page,
-        limit: 12,
-      });
-      setDocuments(data.docs || []);
-      setStats(data.stats || { total: 0, pending: 0, partially_signed: 0, completed: 0 });
-      setTotal(data.total || 0);
-      setTotalPages(data.totalPages || 1);
-    } catch (err) {
-      setError(err.message || 'Failed to load documents');
-    } finally {
-      setLoading(false);
-    }
-  }, [statusFilter, searchQuery, page]);
+  const [refreshTrigger, setRefreshTrigger] = useState(0);
 
   useEffect(() => {
-    fetchDocuments();
-  }, [fetchDocuments]);
+    let ignore = false;
+    documentsApi.list({
+      status: statusFilter,
+      search: searchQuery,
+      page,
+      limit: 12,
+    })
+      .then((data) => {
+        if (!ignore) {
+          setDocuments(data.docs || []);
+          setStats(data.stats || { total: 0, pending: 0, partially_signed: 0, completed: 0 });
+          setTotal(data.total || 0);
+          setTotalPages(data.totalPages || 1);
+          setLoading(false);
+        }
+      })
+      .catch((err) => {
+        if (!ignore) {
+          setError(err.message || 'Failed to load documents');
+          setLoading(false);
+        }
+      });
+
+    return () => {
+      ignore = true;
+    };
+  }, [statusFilter, searchQuery, page, refreshTrigger]);
+
+  const refresh = useCallback(() => {
+    setRefreshTrigger((prev) => prev + 1);
+  }, []);
 
   const deleteDocument = async (id) => {
     await documentsApi.delete(id);
-    await fetchDocuments();
+    refresh();
   };
 
   return {
@@ -61,7 +70,8 @@ export function useDocuments() {
     setPage,
     loading,
     error,
-    refresh: fetchDocuments,
+    refresh,
     deleteDocument,
   };
 }
+
